@@ -10,3 +10,11 @@
 Physical iPhone Safari, device motion permission and long-duration thermal performance were not exercised. Motion aiming remains opt-in, with touch aiming available. No online leaderboard or multiplayer backend is included.
 
 ![Desktop](docs/desktop.jpg)
+
+## Loading / audio / vertical pass
+
+- Phone-sized Chromium cold start reached the lightweight scene in 550 ms on the connected PC (not a physical-iPhone timing claim).
+- Verified visible loading state, lightweight and high-quality startup, unavailable WebGL, failed world-module download, and no secondary null-element exception in error recovery.
+- Verified fishing effects through an AudioContext analyser: running context, nonzero waveform, peak below full scale; tested each mixer slider and master mute.
+- Repeated the complete mobile cast → bite → hook → catch → sell → line-upgrade → reload loop, followed by travel and storm rendering/audio. No page errors were recorded.
+- Mobile rod/bobber visibility improved; cast/hook/land guide, bite pulse, tension warning treatment and sound controls added. Reduced-motion settings disable the bite animation.

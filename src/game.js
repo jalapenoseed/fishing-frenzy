@@ -83,7 +83,10 @@ export function fresh() {
     total: 0,
     best: 0,
     spot: "lake",
-    volume: 0.35,
+    volume: 0.55,
+    ambienceVolume: 0.35,
+    sfxVolume: 0.7,
+    uiVolume: 0.35,
     weather: "clear",
     hour: 17,
     season: "Summer",
@@ -129,6 +132,8 @@ export function restore(raw) {
       if (Number.isFinite(d.hour)) s.hour = Math.max(0, Math.min(23, d.hour));
       if (Number.isFinite(d.volume))
         s.volume = Math.max(0, Math.min(1, d.volume));
+      for (const k of ["ambienceVolume", "sfxVolume", "uiVolume"])
+        if (Number.isFinite(d[k])) s[k] = Math.max(0, Math.min(1, d[k]));
       s.autoReel = !!d.autoReel;
     }
   } catch {}

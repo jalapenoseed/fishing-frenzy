@@ -39,3 +39,11 @@ Three.js 0.186.1, Vite 8.3.1, reflective animated water, instanced forests and s
 The environments are authored procedural compositions, not photogrammetry. Photo import is a backdrop, not automatic 3D reconstruction. Saves do not migrate from the archived build. Current records are local; no online leaderboard. This first rebuilt version uses a fixed fishing position at each location.
 
 On Windows, double-click `START.cmd` to install dependencies if needed and open the app.
+
+## Loading and sound pass
+
+The opening screen now loads before the 3D engine and reports progress. Phones default to a lightweight procedural-water renderer (no reflection render target, fewer trees, lower pixel density and no shadow pass). High quality remains selectable in Settings. `?quality=low` forces the lightweight route. WebGL failure, context loss and download errors offer an explicit retry without removing the start controls.
+
+The production preview is recommended for phone testing: `npm run build` then `npm run preview -- --port 5175`. START.cmd now follows that path. All UI fonts have local fallbacks with no network font dependency.
+
+Procedural SFX cover cast swishes, splashes, bites, hook setting, reel clicks, drag runs, tension warnings, catches, snapped lines, sales, upgrades and UI clicks. Water lapping, wind, birds and rain provide ambience. Master, ambience, fishing-effects and UI gains are independently adjustable; the HUD has a mute button. Audio uses a voice limit and output compressor, requires a user gesture, pauses in the background and does not download models or samples.

@@ -9,16 +9,20 @@ function rng(seed) {
 }
 export class World {
   constructor(canvas) {
+    this.low =
+      new URLSearchParams(location.search).get("quality") === "low" ||
+      (new URLSearchParams(location.search).get("quality") !== "high" &&
+        (matchMedia("(pointer:coarse)").matches || innerWidth < 740));
     this.renderer = new T.WebGLRenderer({
       canvas,
-      antialias: true,
+      antialias: !this.low,
       powerPreference: "high-performance",
     });
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 1.65));
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, this.low ? 1 : 1.5));
     this.renderer.setSize(innerWidth, innerHeight);
     this.renderer.toneMapping = T.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 0.8;
-    this.renderer.shadowMap.enabled = innerWidth > 700;
+    this.renderer.shadowMap.enabled = !this.low && innerWidth > 700;
     this.renderer.shadowMap.type = T.PCFSoftShadowMap;
     this.scene = new T.Scene();
     this.scene.fog = new T.FogExp2(0xc4cbb0, 0.008);
@@ -69,16 +73,39 @@ export class World {
     ctx.putImageData(im, 0, 0);
     this.normals = new T.CanvasTexture(c);
     this.normals.wrapS = this.normals.wrapT = T.RepeatWrapping;
-    this.water = new Water(new T.PlaneGeometry(800, 800), {
-      textureWidth: 512,
-      textureHeight: 512,
-      waterNormals: this.normals,
-      sunDirection: this.sun.position.clone().normalize(),
-      sunColor: 0xffe0b0,
-      waterColor: 0x24675c,
-      distortionScale: 2.5,
-      fog: true,
-    });
+    this.water = this.low
+      ? new T.Mesh(
+          new T.PlaneGeometry(800, 800, 1, 1),
+          new T.ShaderMaterial({
+            uniforms: {
+              waterColor: { value: new T.Color(0x24675c) },
+              time: { value: 0 },
+              skyColor: { value: new T.Color(0xa5bfb8) },
+              sunDirection: { value: this.sun.position.clone().normalize() },
+            },
+            vertexShader: `varying vec3 waterPosition;void main(){vec4 w=modelMatrix*vec4(position,1.0);waterPosition=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
+            fragmentShader: `uniform vec3 waterColor;uniform vec3 skyColor;uniform vec3 sunDirection;uniform float time;varying vec3 waterPosition;
+            void main(){vec2 p=waterPosition.xz;float wave=sin(p.x*.8+p.y*.37+time*.8)*.018+sin(p.y*1.4-time*.6)*.012;
+            vec3 n=normalize(vec3(sin(p.x*.6+time)*.035,1.0,cos(p.y*.7+time*.65)*.035));vec3 v=normalize(cameraPosition-waterPosition);
+            float fresnel=pow(1.0-max(dot(n,v),0.0),2.8);float shine=pow(max(dot(reflect(-sunDirection,n),v),0.0),120.0);
+            vec3 c=mix(waterColor*.48,skyColor*.8,fresnel)+vec3(wave*.5)+vec3(1.0,.8,.55)*shine*.65;
+            float haze=1.0-exp(-pow(length(cameraPosition-waterPosition)*.008,2.0));c=mix(c,skyColor,haze);
+            gl_FragColor=vec4(c,1.0);
+            #include <tonemapping_fragment>
+            #include <colorspace_fragment>
+            }`,
+          }),
+        )
+      : new Water(new T.PlaneGeometry(800, 800), {
+          textureWidth: 512,
+          textureHeight: 512,
+          waterNormals: this.normals,
+          sunDirection: this.sun.position.clone().normalize(),
+          sunColor: 0xffe0b0,
+          waterColor: 0x24675c,
+          distortionScale: 2.5,
+          fog: true,
+        });
     this.water.rotation.x = -Math.PI / 2;
     this.scene.add(this.water);
     this.bobber = new T.Group();
@@ -96,6 +123,7 @@ export class World {
     this.bobber.add(a);
     this.scene.add(this.bobber);
     this.bobber.visible = false;
+    this.bobber.scale.setScalar(this.low ? 1.7 : 1.15);
     const positions = new Float32Array(31 * 3);
     this.line = new T.Line(
       new T.BufferGeometry().setAttribute(
@@ -135,7 +163,7 @@ export class World {
     reel.rotation.z = Math.PI / 2;
     reel.position.set(-0.24, -1.1, 0.12);
     this.rod.add(reel);
-    this.rod.position.set(1.2, 2.4, 10);
+    this.rod.position.set(this.low ? 0.5 : 1.2, 2.4, 10);
     this.rod.rotation.x = -0.9;
     this.scene.add(this.rod);
     this.ripple = new T.Mesh(
@@ -338,7 +366,7 @@ export class World {
       m.position.set((k - 10) * 23, 6, -150 - random() * 65);
       this.group.add(m);
     }
-    const count = 360,
+    const count = this.low ? 140 : 360,
       treeGeo = new T.PlaneGeometry(1, 1),
       trunkGeo = new T.CylinderGeometry(0.15, 0.25, 1, 7),
       trees = new T.InstancedMesh(
@@ -530,8 +558,13 @@ export class World {
     this.renderer.toneMappingExposure = night ? 0.35 : storm ? 0.55 : 0.8;
     this.scene.fog.color.setHex(night ? 0x10232c : storm ? 0x657571 : 0xc4cbb0);
     this.scene.fog.density = save.weather === "mist" ? 0.025 : 0.008;
-    this.water.material.uniforms.time.value += dt * (rain ? 1.7 : 1);
-    this.water.material.uniforms.distortionScale.value = storm ? 6 : 2;
+    if (this.low) {
+      this.water.material.uniforms.time.value = t;
+      this.water.material.uniforms.skyColor.value.copy(this.scene.fog.color);
+    } else {
+      this.water.material.uniforms.time.value += dt * (rain ? 1.7 : 1);
+      this.water.material.uniforms.distortionScale.value = storm ? 6 : 2;
+    }
     this.camera.lookAt(Math.sin(this.yaw) * 30, 1 + this.pitch * 30, -25);
     this.rod.rotation.z =
       Math.sin(t) * 0.025 +

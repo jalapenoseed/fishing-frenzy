@@ -34,6 +34,10 @@
       ><strong id="credits">120 C</strong>
     </div>
     <div id="toast" role="status"></div>
+    <div id="step-guide">
+      <span>01 CAST</span><span>02 HOOK</span><span>03 LAND</span>
+    </div>
+    <button id="mute" aria-label="Mute audio" title="Mute audio">♫</button>
     <div id="fight" hidden>
       <div>
         <span id="fish-name">A fish is on the line</span
@@ -78,10 +82,13 @@
           Five wild waters. A lifetime of stories.<br />Your next great catch
           starts here.
         </p>
-        <button id="begin">Find your quiet ↗</button
+        <p id="load-status" role="status">Preparing the lake…</p>
+        <a id="retry-load" href="?quality=low" hidden
+          >Retry in lightweight mode ↗</a
+        ><button id="begin" disabled>Loading the lake…</button
         ><small>Headphones recommended · Touch & keyboard ready</small>
       </div>
     </section>
-    <script type="module" src="/src/main.js"></script>
+    <script type="module" src="/src/boot.js"></script>
   </body>
 </html>

@@ -1,0 +1,19 @@
+{
+  "ok": true,
+  "checks": [
+    "Mobile cold load ready in 550 ms",
+    {
+      "name": "Fishing effects reach running audio output without clipping",
+      "peak": 0.0888490304350853,
+      "rms": 0.005579412748989457,
+      "state": "running"
+    },
+    "Separate volume controls and master mute",
+    "Complete mobile fishing -> sale -> line upgrade -> reload persistence",
+    "Travel and storm audio/rendering",
+    "High-quality desktop startup",
+    "Blocked WebGL shows recovery without a secondary startup exception",
+    "Failed 3D download leaves a readable retry path"
+  ],
+  "errors": []
+}
