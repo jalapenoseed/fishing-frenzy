@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0b3550" />
+  <title>Fishing Frenzy Deluxe</title>
+  <style>
+    :root {
+      --sky1:#82d9ff; --sky2:#2475a8; --water1:#138bd7; --water2:#064a79;
+      --ink:#082033; --panel:rgba(5,24,39,.78); --panel2:rgba(255,255,255,.12);
+      --line:rgba(255,255,255,.22); --text:#f6fdff; --muted:rgba(246,253,255,.76);
+      --gold:#ffd35a; --green:#4be37b; --red:#ff5a6a; --blue:#45c7ff; --brown:#8b5627;
+      --radius:22px; --safe-bottom:env(safe-area-inset-bottom,0px);
+    }
+    *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+    html,body{margin:0;width:100%;height:100%;overflow:hidden;font-family:ui-rounded,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--text);background:linear-gradient(var(--sky1),var(--sky2));touch-action:none}
+    button,select{font:inherit}
+    .hidden{display:none!important}
+
+    #loading-screen{position:fixed;inset:0;z-index:99;display:grid;place-items:center;background:radial-gradient(circle at 50% 35%,#59cfff,#086096);color:white;text-align:center}
+    #loading-screen div{font-weight:1000;font-size:clamp(2rem,8vw,4rem);text-shadow:0 6px 22px rgba(0,0,0,.35);animation:pulse 1.2s infinite}
+    @keyframes pulse{50%{transform:scale(1.04)}}
+
+    #game-container{position:relative;width:100vw;height:100dvh;overflow:hidden;background:linear-gradient(var(--sky1),var(--sky2));opacity:0;transition:opacity .5s ease}
+    #game-container.visible{opacity:1}
+
+    #water-canvas{position:absolute;left:50%;top:52%;transform:translate(-50%,-50%);width:min(96vw,980px);height:70dvh;border-radius:28px;border:2px solid rgba(255,255,255,.35);box-shadow:0 24px 70px rgba(0,0,0,.32), inset 0 0 0 1px rgba(255,255,255,.15);background:linear-gradient(var(--water1),var(--water2))}
+    .hud{position:absolute;z-index:10;background:var(--panel);backdrop-filter:blur(14px);border:1px solid var(--line);box-shadow:0 12px 36px rgba(0,0,0,.24);border-radius:18px}
+    #score{top:max(10px,env(safe-area-inset-top));right:10px;padding:10px 12px;min-width:172px;font-weight:900;font-size:.82rem;line-height:1.45}
+    #weather-display{top:86px;right:10px;padding:8px 10px;font-size:.74rem;color:var(--muted);font-weight:800}
+    #compass{top:max(10px,env(safe-area-inset-top));left:10px;width:58px;height:58px;border-radius:999px;text-align:center;padding-top:16px;font-weight:900;font-size:.7rem}
+    #compass:after{content:"";position:absolute;left:50%;top:7px;width:4px;height:22px;background:var(--red);border-radius:999px;transform-origin:bottom center;transform:translateX(-50%) rotate(var(--needle,0deg))}
+    #game-log{left:10px;top:78px;width:min(260px,42vw);height:84px;padding:8px;overflow:auto;font:700 .68rem/1.25 ui-monospace,monospace}
+    #game-log div{margin-bottom:3px}
+
+    #spot-selector{position:absolute;z-index:20;top:max(12px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:flex;gap:8px;align-items:center;padding:8px;background:rgba(4,24,38,.8);border:1px solid var(--line);border-radius:999px;box-shadow:0 12px 34px rgba(0,0,0,.25);backdrop-filter:blur(14px)}
+    #spot-selector label{font-size:.75rem;font-weight:900;color:var(--muted);padding-left:4px}
+    select{background:#083454;color:white;border:1px solid rgba(255,255,255,.28);border-radius:999px;padding:8px 10px;font-weight:850;outline:none}
+
+    .game-button{position:absolute;z-index:18;border:0;border-radius:18px;padding:13px 18px;font-weight:1000;color:white;box-shadow:0 10px 22px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.25);cursor:pointer;transition:transform .08s ease,filter .15s ease,opacity .15s ease}
+    .game-button:active{transform:translateY(2px) scale(.98)}
+    .game-button:disabled{opacity:.48;filter:grayscale(1);cursor:not-allowed}
+    #confirm-spot-button{position:static;background:linear-gradient(#62ef8d,#19a94c);padding:8px 12px;font-size:.78rem}
+    #cast-button{right:14px;bottom:calc(22px + var(--safe-bottom));background:linear-gradient(#41b9ff,#0870d9)}
+    #hook-button{left:14px;bottom:calc(22px + var(--safe-bottom));background:linear-gradient(#ff8a45,#e83e1f)}
+    #reel-button{left:50%;bottom:calc(22px + var(--safe-bottom));transform:translateX(-50%);background:linear-gradient(#5cff8f,#15a84f)}
+    #reel-button:active{transform:translateX(-50%) translateY(2px) scale(.98)}
+    #gyro-toggle{right:12px;top:132px;background:linear-gradient(#617080,#263646);font-size:.72rem;padding:9px 12px;border-radius:999px}
+    #backpack-tab,#shop-tab{right:12px;padding:10px 12px;border-radius:999px;font-size:.75rem}
+    #backpack-tab{bottom:calc(82px + var(--safe-bottom));background:linear-gradient(#a86d34,#633713)}
+    #shop-tab{bottom:calc(126px + var(--safe-bottom));background:linear-gradient(#ffe486,#e4a90d);color:#422900}
+
+    #fishing-rod{position:absolute;z-index:14;left:50%;bottom:calc(73px + var(--safe-bottom));width:240px;height:34px;display:flex;align-items:center;transform:translateX(-50%) rotate(var(--rod-rot,0deg));transform-origin:32% 50%;pointer-events:none}
+    #rod-handle{width:136px;height:28px;border-radius:14px 4px 4px 14px;background:linear-gradient(90deg,#4d2d19,#c48a50);box-shadow:inset 0 0 8px rgba(0,0,0,.35)}
+    #rod-reel{pointer-events:auto;position:absolute;left:76px;top:-12px;width:54px;height:54px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#aeb8bf 45%,#49535a);border:4px solid #18222a;box-shadow:0 8px 16px rgba(0,0,0,.3)}
+    #rod-reel:after{content:"";position:absolute;left:50%;top:50%;width:18px;height:18px;border-radius:50%;background:var(--gold);border:2px solid #17202a;transform:translate(-50%,-50%) rotate(var(--reel-rot,0deg)) translateX(16px)}
+    #rod-shaft{width:112px;height:7px;margin-left:-8px;border-radius:999px;background:linear-gradient(90deg,#b8c2ca,#202a32)}
+    #rod-shaft:after{content:"";position:absolute;left:154px;top:9px;width:7px;height:7px;border-radius:50%;background:#111;box-shadow:42px 0 #111,72px 0 #111}
+
+    @keyframes cast{0%{--rod-rot:0deg}45%{--rod-rot:-42deg}100%{--rod-rot:0deg}}
+    #fishing-rod.casting{animation:cast .55s ease-out}
+    @keyframes shake{25%{transform:translateX(-50%) rotate(2deg)}75%{transform:translateX(-50%) rotate(-2deg)}}
+    #fishing-rod.reeling-shake{animation:shake .12s infinite}
+
+    #bobber{position:absolute;z-index:13;width:20px;height:20px;border:2px solid #03111b;border-radius:50%;background:linear-gradient(#fff 0 45%,#ff3b20 46%);box-shadow:0 4px 10px rgba(0,0,0,.28)}
+    @keyframes bob{50%{transform:translateY(-8px) scale(1.05)}}
+    #bobber.biting{animation:bob .32s infinite}
+
+    #status{position:absolute;z-index:30;left:50%;top:30%;transform:translateX(-50%);padding:12px 16px;border-radius:999px;background:rgba(0,0,0,.64);border:1px solid var(--line);font-weight:1000;text-align:center;box-shadow:0 12px 32px rgba(0,0,0,.24)}
+
+    #reel-meter{position:absolute;z-index:18;left:50%;bottom:calc(145px + var(--safe-bottom));transform:translateX(-50%);width:min(260px,62vw);height:18px;border-radius:999px;background:rgba(0,0,0,.42);border:1px solid rgba(255,255,255,.28);overflow:hidden}
+    #reel-progress{height:100%;width:0;background:linear-gradient(90deg,#3ee26c,#e8ff6a)}
+    #tension-meter{position:absolute;z-index:18;left:12px;top:45%;width:22px;height:170px;border-radius:999px;background:rgba(0,0,0,.42);border:1px solid rgba(255,255,255,.28);overflow:hidden}
+    #tension-bar{position:absolute;bottom:0;width:100%;height:0;background:linear-gradient(0deg,#3ee26c,#e8ff6a,#ff5a6a)}
+    #rod-health-warning{position:absolute;z-index:19;left:50%;bottom:calc(169px + var(--safe-bottom));transform:translateX(-50%);color:#fff;background:rgba(255,0,50,.8);padding:8px 12px;border-radius:999px;font-weight:1000;animation:flash .6s infinite}
+    @keyframes flash{50%{opacity:.35}}
+    #depth-indicator{position:absolute;z-index:18;left:calc(50% + 140px);bottom:calc(143px + var(--safe-bottom));background:rgba(0,0,0,.6);padding:6px 9px;border-radius:999px;font-size:.72rem;font-weight:900}
+
+    #backpack,#shop{position:fixed;inset:0;z-index:50;padding:max(18px,env(safe-area-inset-top)) 14px calc(18px + var(--safe-bottom));overflow:auto;background:linear-gradient(160deg,rgba(8,40,62,.97),rgba(2,14,24,.98));backdrop-filter:blur(18px)}
+    #shop{background:linear-gradient(160deg,rgba(68,45,4,.97),rgba(19,13,2,.98))}
+    .panel-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 auto 12px;max-width:900px}
+    .panel-head h2{margin:0;font-size:clamp(1.7rem,6vw,3rem)}
+    .close-button{border:0;border-radius:999px;width:42px;height:42px;background:rgba(255,255,255,.15);color:white;font-weight:1000}
+    .panel-content{max-width:900px;margin:0 auto;display:grid;gap:12px}
+    .card{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);border-radius:20px;padding:14px;box-shadow:0 10px 28px rgba(0,0,0,.16)}
+    .card h3{margin:0 0 10px;font-size:1rem}
+    .fish-entry,.shop-entry,.equip-entry{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;padding:10px;border-radius:16px;background:rgba(0,0,0,.18);border:1px solid rgba(255,255,255,.1);margin:8px 0}
+    .fish-icon{width:44px;height:23px;border-radius:70% 45% 45% 70%;border:1px solid rgba(0,0,0,.32);position:relative}
+    .fish-icon:after{content:"";position:absolute;right:-9px;top:5px;border-left:11px solid currentColor;border-top:7px solid transparent;border-bottom:7px solid transparent}
+    .mini{font-size:.74rem;color:var(--muted);font-weight:750}
+    .buybtn,.sellbtn,.equipbtn{border:0;border-radius:999px;padding:8px 10px;font-weight:1000;color:white;background:linear-gradient(#4cc8ff,#0870d9)}
+    .sellbtn{background:linear-gradient(#ffcf63,#d28a00);color:#342000}
+    .equipbtn.on{background:linear-gradient(#66f18e,#179648)}
+    .equipbtn.off{background:linear-gradient(#65798a,#314253)}
+    .buybtn:disabled,.equipbtn:disabled{opacity:.45;filter:grayscale(1)}
+    #game-over{position:fixed;z-index:70;left:50%;top:50%;transform:translate(-50%,-50%);padding:28px;border-radius:28px;background:rgba(150,0,20,.92);border:2px solid rgba(255,255,255,.3);text-align:center;font-weight:1000;font-size:clamp(1.5rem,7vw,3rem);box-shadow:0 24px 70px rgba(0,0,0,.45)}
+    #game-over button{margin-top:15px;border:0;border-radius:999px;padding:12px 16px;font-weight:1000}
+
+    @media(max-width:720px){
+      #water-canvas{top:50%;height:67dvh;width:96vw;border-radius:22px}
+      #score{font-size:.68rem;min-width:136px;padding:8px}
+      #weather-display{display:none}
+      #game-log{display:none}
+      #spot-selector{top:76px;max-width:96vw;border-radius:20px;flex-wrap:wrap;justify-content:center}
+      #compass{width:48px;height:48px;font-size:.6rem;padding-top:14px}
+      #gyro-toggle{display:none}
+      #backpack-tab{bottom:calc(76px + var(--safe-bottom));right:8px}
+      #shop-tab{bottom:calc(116px + var(--safe-bottom));right:8px}
+      #cast-button,#hook-button,#reel-button{bottom:calc(14px + var(--safe-bottom));padding:13px 15px;border-radius:16px}
+      #fishing-rod{bottom:calc(66px + var(--safe-bottom));width:210px}
+      #rod-handle{width:120px}
+      #rod-shaft{width:96px}
+      #rod-reel{left:68px}
+      #tension-meter{height:120px;top:42%}
+      #depth-indicator{display:none!important}
+      #status{top:24%;font-size:.8rem;max-width:90vw}
+      .fish-entry,.shop-entry,.equip-entry{grid-template-columns:auto 1fr;gap:8px}
+      .fish-entry button,.shop-entry button,.equip-entry button{grid-column:1 / -1}
+    }
+  </style>
+</head>
+<body>
+  <div id="loading-screen"><div>Fishing Frenzy<br>Deluxe</div></div>
+
+  <div id="game-container" class="hidden">
+    <canvas id="water-canvas"></canvas>
+
+    <div id="fishing-rod">
+      <div id="rod-handle"><div id="rod-reel" title="Spin to reel"></div></div>
+      <div id="rod-shaft"></div>
+    </div>
+
+    <div id="status" class="hidden">Choose a fishing spot.</div>
+    <div id="bobber" class="hidden"></div>
+
+    <div id="reel-meter" class="hidden"><div id="reel-progress"></div></div>
+    <div id="tension-meter" class="hidden"><div id="tension-bar"></div></div>
+    <div id="rod-health-warning" class="hidden">LOW ROD HEALTH</div>
+    <div id="depth-indicator" class="hidden">Depth: 0m</div>
+
+    <div id="score" class="hud"></div>
+    <div id="weather-display" class="hud"></div>
+    <div id="compass" class="hud">N<br>0</div>
+    <div id="game-log" class="hud"></div>
+
+    <div id="spot-selector">
+      <label for="fishing-spot-select">Spot</label>
+      <select id="fishing-spot-select">
+        <option value="lake">Lake</option>
+        <option value="river">River</option>
+        <option value="dock">Dock</option>
+        <option value="swamp">Swamp</option>
+        <option value="ice">Ice Hole</option>
+      </select>
+      <button id="confirm-spot-button" class="game-button">Fish Here</button>
+    </div>
+
+    <button id="gyro-toggle" class="game-button">Gyro Off</button>
+    <button id="cast-button" class="game-button">Cast</button>
+    <button id="reel-button" class="game-button hidden">Reel</button>
+    <button id="hook-button" class="game-button hidden">Hook!</button>
+    <button id="backpack-tab" class="game-button">🎒 Bag</button>
+    <button id="shop-tab" class="game-button">🛒 Shop</button>
+
+    <section id="backpack" class="hidden">
+      <div class="panel-head"><h2>Backpack</h2><button id="close-backpack" class="close-button">✕</button></div>
+      <div id="backpack-content" class="panel-content"></div>
+    </section>
+
+    <section id="shop" class="hidden">
+      <div class="panel-head"><h2>Tackle Shop</h2><button id="close-shop" class="close-button">✕</button></div>
+      <div id="shop-content" class="panel-content"></div>
+    </section>
+
+    <div id="game-over" class="hidden">Rod Broke!<br>No Rods Left.<br><button onclick="newGame()">New Game</button></div>
+  </div>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const canvas = $('water-canvas'), ctx = canvas.getContext('2d');
+  const game = $('game-container'), loading = $('loading-screen');
+  const rod = $('fishing-rod'), reel = $('rod-reel'), bobber = $('bobber'), statusEl = $('status');
+  const scoreEl = $('score'), weatherEl = $('weather-display'), compass = $('compass'), logEl = $('game-log');
+  const castBtn = $('cast-button'), hookBtn = $('hook-button'), reelBtn = $('reel-button');
+  const bagBtn = $('backpack-tab'), shopBtn = $('shop-tab'), backpack = $('backpack'), shop = $('shop');
+  const bagContent = $('backpack-content'), shopContent = $('shop-content');
+  const spotSelect = $('fishing-spot-select'), spotBox = $('spot-selector'), confirmSpot = $('confirm-spot-button');
+  const reelMeter = $('reel-meter'), reelProgress = $('reel-progress'), tensionMeter = $('tension-meter'), tensionBar = $('tension-bar');
+  const healthWarn = $('rod-health-warning'), depthEl = $('depth-indicator'), gameOver = $('game-over');
+
+  const fishTypes = [
+    { name:"Bluegill", weight:[.2,1.1], color:"#3b6bff", depth:[20,90], fight:.55, base:7, rare:false },
+    { name:"Perch", weight:[.4,1.6], color:"#a6d93b", depth:[35,130], fight:.8, base:9, rare:false },
+    { name:"Trout", weight:[.7,2.6], color:"#a86a35", depth:[60,230], fight:1.05, base:14, rare:false },
+    { name:"Bass", weight:[1.2,5.2], color:"#2e9960", depth:[80,300], fight:1.55, base:20, rare:false },
+    { name:"Catfish", weight:[2.0,9.0], color:"#707070", depth:[110,420], fight:2.2, base:26, rare:false },
+    { name:"Salmon", weight:[2.5,7.5], color:"#ff7f72", depth:[150,460], fight:2.45, base:35, rare:false },
+    { name:"Golden Carp", weight:[5,12], color:"#ffd700", depth:[180,520], fight:3.4, base:105, rare:true },
+    { name:"Ancient Boot", weight:[.6,1.8], color:"#4b3427", depth:[10,500], fight:.25, base:3, rare:false }
+  ];
+
+  const spots = {
+    lake:{name:"Lake", bias:["Bluegill","Perch","Trout","Bass"], bite:1.05, rare:.01, tint:"#138bd7"},
+    river:{name:"River", bias:["Trout","Bass","Salmon","Catfish"], bite:1.0, rare:.02, tint:"#0f91c7"},
+    dock:{name:"Dock", bias:["Bluegill","Bass","Perch","Ancient Boot"], bite:1.15, rare:.005, tint:"#1688bd"},
+    swamp:{name:"Swamp", bias:["Catfish","Bass","Bluegill","Ancient Boot"], bite:1.25, rare:.015, tint:"#226b55"},
+    ice:{name:"Ice Hole", bias:["Perch","Trout","Salmon"], bite:.82, rare:.035, tint:"#6cc8e8"}
+  };
+
+  const weatherData = {
+    Clear:{bite:1, wind:5, waves:5, sky:["#8adeff","#2d83b8"]},
+    Cloudy:{bite:1.08, wind:10, waves:8, sky:["#b8c9d6","#557085"]},
+    Rainy:{bite:1.3, wind:15, waves:12, sky:["#5e91b3","#28455e"]},
+    Windy:{bite:.9, wind:22, waves:16, sky:["#a9dbef","#426c86"]},
+    Stormy:{bite:1.45, wind:30, waves:22, sky:["#344c5c","#111f2a"]}
+  };
+  const seasons = {
+    Spring:{bite:1.1, rare:.02}, Summer:{bite:1, rare:.01}, Fall:{bite:1.2, rare:.03}, Winter:{bite:.82, rare:.015}
+  };
+
+  const equipment = {
+    rods:{
+      starter:{name:"Starter Rod", owned:true, equipped:true, power:1, durability:1, cost:0, desc:"Basic but reliable."},
+      cedar:{name:"Cedar Rod", owned:false, equipped:false, power:1.18, durability:1.25, cost:160, desc:"Better flex and durability."},
+      graphite:{name:"Graphite Rod", owned:false, equipped:false, power:1.42, durability:1.55, cost:420, desc:"Fast, strong, tournament-ready."}
+    },
+    lines:{
+      twine:{name:"Twine Line", owned:true, equipped:true, strength:1, cost:0, desc:"Weak starter line."},
+      braid:{name:"Braided Line", owned:false, equipped:false, strength:1.35, cost:120, desc:"Handles tension better."},
+      fluorocarbon:{name:"Fluorocarbon", owned:false, equipped:false, strength:1.7, cost:290, desc:"Stealthy and strong."}
+    },
+    reels:{
+      rusty:{name:"Rusty Reel", owned:true, equipped:true, speed:1, cost:0, desc:"It spins. Barely."},
+      smooth:{name:"Smooth Reel", owned:false, equipped:false, speed:1.32, cost:145, desc:"Faster retrieve."},
+      turbo:{name:"Turbo Reel", owned:false, equipped:false, speed:1.72, cost:360, desc:"Cranks big fish hard."}
+    },
+    lures:{
+      worm:{name:"Worm", owned:true, equipped:true, bite:.04, rare:0, cost:0, desc:"Simple classic bait."},
+      spinner:{name:"Spinner", owned:false, equipped:false, bite:.10, rare:.01, cost:95, desc:"More bites."},
+      golden:{name:"Golden Lure", owned:false, equipped:false, bite:.08, rare:.055, cost:300, desc:"Tempts rare fish."}
+    }
+  };
+
+  let state;
+  let last = performance.now(), wave = 0, statusTimer = null, biteTimer = null;
+  let audio, unlocked = false;
+  let dragReel = false, startAngle = 0, reelRot = 0;
+
+  function defaultState(){
+    return {
+      score:0, credits:75, level:1, xp:0, selectedSpot:"lake", weather:"Clear", season:"Spring", time:0,
+      lineLength:0, casting:false, fishBite:false, hooked:false, hookedFish:null,
+      reelEffort:0, reelTarget:100, tension:0, rodHealth:100, rodsOwned:1, caught:[], leaderboard:[],
+      gyro:false
+    };
+  }
+
+  function equipped(cat){ return Object.values(equipment[cat]).find(x=>x.equipped); }
+  function money(n){ return Math.round(n) + " C"; }
+  function rand(a,b){ return a + Math.random()*(b-a); }
+  function clamp(v,a,b){ return Math.max(a,Math.min(b,v)); }
+
+  function save(){
+    localStorage.setItem("fishingFrenzyDeluxeState", JSON.stringify({state, equipment}));
+  }
+  function load(){
+    try{
+      const saved = JSON.parse(localStorage.getItem("fishingFrenzyDeluxeState")||"null");
+      state = saved?.state ? {...defaultState(), ...saved.state} : defaultState();
+      if(saved?.equipment){
+        for(const cat in equipment) for(const key in equipment[cat]) Object.assign(equipment[cat][key], saved.equipment[cat]?.[key] || {});
+      }
+    }catch{ state = defaultState(); }
+  }
+
+  function resize(){
+    const rect = canvas.getBoundingClientRect();
+    const dpr = Math.max(1, Math.min(2, devicePixelRatio || 1));
+    canvas.width = Math.floor(rect.width*dpr); canvas.height = Math.floor(rect.height*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+  }
+
+  function init(){
+    load(); resize(); bind();
+    setTimeout(()=>{loading.classList.add("hidden"); game.classList.remove("hidden"); game.classList.add("visible"); log(`Selected ${spots[state.selectedSpot].name}. Ready to cast.`); updateUI(); requestAnimationFrame(loop);}, 700);
+  }
+
+  function bind(){
+    addEventListener("resize", resize);
+    document.body.addEventListener("pointerdown", unlockAudio, {once:true});
+    confirmSpot.onclick = () => {
+      if(state.lineLength>0 || state.hooked || state.casting) return log("Can't change spots while fishing.");
+      state.selectedSpot = spotSelect.value;
+      log(`Moved to ${spots[state.selectedSpot].name}.`);
+      save(); updateUI();
+    };
+    castBtn.onclick = cast;
+    hookBtn.onclick = hook;
+    reelBtn.onclick = reelAction;
+    bagBtn.onclick = () => { renderBackpack(); backpack.classList.remove("hidden"); };
+    shopBtn.onclick = () => { renderShop(); shop.classList.remove("hidden"); };
+    $('close-backpack').onclick = () => backpack.classList.add("hidden");
+    $('close-shop').onclick = () => shop.classList.add("hidden");
+    $('gyro-toggle').onclick = () => { state.gyro=!state.gyro; log(`Gyro ${state.gyro?"enabled":"disabled"}.`); updateUI(); save(); };
+
+    reel.addEventListener("pointerdown", e => {
+      if(!state.hooked) return;
+      dragReel = true; reel.setPointerCapture(e.pointerId);
+      const r = reel.getBoundingClientRect();
+      startAngle = Math.atan2(e.clientY-(r.top+r.height/2), e.clientX-(r.left+r.width/2));
+      startReelSound();
+    });
+    reel.addEventListener("pointermove", e => {
+      if(!dragReel || !state.hooked) return;
+      const r = reel.getBoundingClientRect();
+      const a = Math.atan2(e.clientY-(r.top+r.height/2), e.clientX-(r.left+r.width/2));
+      let diff = a-startAngle;
+      while(diff < -Math.PI) diff += Math.PI*2;
+      while(diff > Math.PI) diff -= Math.PI*2;
+      if(Math.abs(diff) > .18){ reelAction(Math.abs(diff)*2.2); reelRot += diff*180/Math.PI; reel.style.setProperty("--reel-rot", reelRot+"deg"); startAngle = a; }
+    });
+    ["pointerup","pointercancel"].forEach(ev=>reel.addEventListener(ev,()=>{dragReel=false; stopReelSound();}));
+  }
+
+  function unlockAudio(){
+    if(unlocked) return;
+    try{ audio = new (window.AudioContext||window.webkitAudioContext)(); unlocked=true; }catch{}
+  }
+  function beep(type="ok"){
+    if(!unlocked || !audio) return;
+    const osc=audio.createOscillator(), g=audio.createGain();
+    const f = {cast:180,bite:880,hook:520,catch:1040,buy:720,sell:1180,bad:120}[type]||440;
+    osc.type = type==="bad" ? "sawtooth" : "sine"; osc.frequency.value=f;
+    g.gain.value=.12; g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+.22);
+    osc.connect(g).connect(audio.destination); osc.start(); osc.stop(audio.currentTime+.24);
+  }
+  let reelOsc=null;
+  function startReelSound(){ if(!unlocked||reelOsc) return; reelOsc=audio.createOscillator(); const g=audio.createGain(); reelOsc.type="sawtooth"; reelOsc.frequency.value=130; g.gain.value=.045; reelOsc.connect(g).connect(audio.destination); reelOsc.start(); }
+  function stopReelSound(){ if(reelOsc){try{reelOsc.stop(audio.currentTime+.05)}catch{} reelOsc=null;} }
+
+  function cast(){
+    if(state.casting || state.lineLength>0 || state.hooked) return;
+    if(state.rodHealth<=0) return log("Rod is broken. Repair or use a spare.");
+    state.casting=true; castBtn.disabled=true; rod.classList.add("casting"); beep("cast");
+    const rodEq=equipped("rods"); const power=rodEq.power;
+    const target=rand(180,430)*power;
+    let dist=0;
+    const int=setInterval(()=>{
+      dist += 18;
+      state.lineLength = Math.min(target, dist);
+      if(dist>=target){
+        clearInterval(int); state.casting=false; rod.classList.remove("casting"); log(`Cast ${Math.round(state.lineLength/2)}m into the ${spots[state.selectedSpot].name}.`); beep("cast"); scheduleBite(); updateUI(); save();
+      }
+    },16);
+  }
+
+  function scheduleBite(){
+    clearTimeout(biteTimer);
+    const lure=equipped("lures"), spot=spots[state.selectedSpot], season=seasons[state.season], w=weatherData[state.weather];
+    const biteMod = spot.bite*w.bite*season.bite*(1+lure.bite);
+    const wait = clamp(rand(2500,7200)/biteMod, 900, 9000);
+    biteTimer=setTimeout(()=>{ if(state.lineLength>0 && !state.hooked){ state.fishBite=true; hookBtn.classList.remove("hidden"); log("Bite! Hit Hook!"); beep("bite"); updateUI(); setTimeout(()=>{ if(state.fishBite&&!state.hooked){log("Fish stole the bait."); resetLine(false);} },5200); }}, wait);
+  }
+
+  function chooseFish(){
+    const spot=spots[state.selectedSpot], lure=equipped("lures"), season=seasons[state.season];
+    const rareChance = spot.rare + lure.rare + season.rare + state.level*.002;
+    let pool = fishTypes.filter(f => spot.bias.includes(f.name));
+    if(Math.random()<rareChance) pool = fishTypes.filter(f=>f.rare);
+    if(!pool.length) pool = fishTypes;
+    let f = {...pool[Math.floor(Math.random()*pool.length)]};
+    f.weightKg = +(rand(f.weight[0], f.weight[1]) * (1 + state.level*.035)).toFixed(2);
+    f.value = Math.max(1, Math.round(f.base * f.weightKg * (f.rare?1.7:1)));
+    f.currentFight = f.fight;
+    f.id = Date.now()+Math.random();
+    return f;
+  }
+
+  function hook(){
+    if(!state.fishBite || state.hooked) return;
+    state.fishBite=false; state.hooked=true; state.hookedFish=chooseFish();
+    const f=state.hookedFish;
+    const rodEq=equipped("rods"), reelEq=equipped("reels");
+    state.reelEffort=0;
+    state.reelTarget = 65 + f.weightKg*25 + f.fight*35;
+    state.tension=18 + f.fight*6;
+    log(`Hooked ${f.rare?"RARE ":""}${f.name}! Reel steady.`);
+    reelBtn.classList.remove("hidden"); hookBtn.classList.add("hidden"); reelMeter.classList.remove("hidden"); tensionMeter.classList.remove("hidden"); beep("hook"); updateUI(); save();
+  }
+
+  function reelAction(scale=1){
+    if(!state.hooked || state.rodHealth<=0) return;
+    const reelEq=equipped("reels"), lineEq=equipped("lines"), rodEq=equipped("rods"), f=state.hookedFish;
+    state.reelEffort += (10 + state.level*1.2) * reelEq.speed * scale;
+    state.tension += (7.5 * scale * f.fight) / lineEq.strength;
+    state.tension = clamp(state.tension,0,120);
+    state.rodHealth -= (.16 * scale * (state.tension/65) * f.fight) / rodEq.durability;
+    state.rodHealth = clamp(state.rodHealth,0,100);
+    rod.classList.add("reeling-shake"); setTimeout(()=>rod.classList.remove("reeling-shake"),120);
+    reelRot += 35*scale; reel.style.setProperty("--reel-rot", reelRot+"deg");
+    startReelSound(); setTimeout(()=>{if(!dragReel)stopReelSound()},140);
+    if(state.reelEffort>=state.reelTarget) catchFish();
+    else if(state.rodHealth<=0 || state.tension>=115) breakRod();
+    updateUI(); save();
+  }
+
+  function catchFish(){
+    const f=state.hookedFish;
+    const fish = {name:f.name, weight:f.weightKg, color:f.color, value:f.value, rare:f.rare, id:f.id};
+    state.caught.push(fish);
+    state.leaderboard.push(fish); state.leaderboard.sort((a,b)=>b.weight-a.weight); state.leaderboard=state.leaderboard.slice(0,10);
+    state.score += Math.round(f.value + f.weightKg*10);
+    state.xp += Math.round(f.value/2 + f.weightKg*4);
+    while(state.xp >= state.level*80){ state.xp -= state.level*80; state.level++; log(`Level Up! Now level ${state.level}.`); }
+    log(`Caught ${f.rare?"RARE ":""}${f.name} (${f.weightKg}kg), worth ${money(f.value)}.`);
+    beep("catch"); flash("green"); resetLine(true); renderBackpack(); save();
+  }
+
+  function breakRod(){
+    beep("bad"); log("Rod broke under pressure!");
+    if(state.rodsOwned>1){ state.rodsOwned--; state.rodHealth=100; log(`Used spare rod. Rods left: ${state.rodsOwned}.`); resetLine(false); }
+    else { state.rodHealth=0; resetLine(false); gameOver.classList.remove("hidden"); }
+    save();
+  }
+
+  function resetLine(keepMsg=false){
+    clearTimeout(biteTimer);
+    Object.assign(state,{lineLength:0,casting:false,fishBite:false,hooked:false,hookedFish:null,reelEffort:0,reelTarget:100,tension:0});
+    hookBtn.classList.add("hidden"); reelBtn.classList.add("hidden"); reelMeter.classList.add("hidden"); tensionMeter.classList.add("hidden"); bobber.classList.add("hidden");
+    if(!keepMsg) log("Ready to cast again.");
+    updateUI(); save();
+  }
+
+  function sellFish(id){
+    const idx = state.caught.findIndex(f=>String(f.id)===String(id));
+    if(idx<0) return;
+    const fish=state.caught.splice(idx,1)[0];
+    state.credits += fish.value;
+    log(`Sold ${fish.name} for ${money(fish.value)}.`);
+    beep("sell"); renderBackpack(); renderShop(); updateUI(); save();
+  }
+
+  function buy(category,key){
+    const item = equipment[category][key];
+    if(item.owned) return;
+    if(state.credits < item.cost){ beep("bad"); return log("Not enough credits."); }
+    state.credits -= item.cost; item.owned=true;
+    equip(category,key);
+    log(`Bought and equipped ${item.name}.`);
+    beep("buy"); renderShop(); renderBackpack(); updateUI(); save();
+  }
+  function equip(category,key){
+    const item=equipment[category][key];
+    if(!item.owned) return;
+    Object.values(equipment[category]).forEach(x=>x.equipped=false);
+    item.equipped=true;
+    log(`Equipped ${item.name}.`);
+    renderBackpack(); updateUI(); save();
+  }
+  function repair(){
+    const cost = Math.ceil((100-state.rodHealth)*.75);
+    if(state.rodHealth>=100) return log("Rod already fully repaired.");
+    if(state.credits<cost){ beep("bad"); return log("Not enough credits to repair."); }
+    state.credits-=cost; state.rodHealth=100; log(`Repaired rod for ${money(cost)}.`); beep("buy"); renderShop(); renderBackpack(); updateUI(); save();
+  }
+  function buySpare(){
+    const cost=125*state.rodsOwned;
+    if(state.rodsOwned>=3) return log("Maximum spare rods reached.");
+    if(state.credits<cost){ beep("bad"); return log("Not enough credits for a spare rod."); }
+    state.credits-=cost; state.rodsOwned++; log(`Bought spare rod. Rods owned: ${state.rodsOwned}.`); beep("buy"); renderShop(); renderBackpack(); updateUI(); save();
+  }
+
+  window.sellFish = sellFish; window.buy = buy; window.equip = equip; window.repair = repair; window.buySpare = buySpare;
+  window.newGame = () => { localStorage.removeItem("fishingFrenzyDeluxeState"); location.reload(); };
+
+  function renderBackpack(){
+    const cats = [["rods","Rods"],["lines","Lines"],["reels","Reels"],["lures","Lures"]];
+    const fishHtml = state.caught.length ? state.caught.map(f=>`
+      <div class="fish-entry">
+        <div class="fish-icon" style="background:${f.color};color:${f.color}"></div>
+        <div><b>${f.rare?"⭐ ":""}${f.name}</b><div class="mini">${f.weight}kg · ${money(f.value)}</div></div>
+        <button class="sellbtn" onclick="sellFish('${f.id}')">Sell</button>
+      </div>`).join("") : `<p class="mini">No fish yet. Go get bit.</p>`;
+
+    const equipHtml = cats.map(([cat,title])=>`
+      <div class="card"><h3>${title}</h3>
+        ${Object.entries(equipment[cat]).map(([key,item])=>`
+          <div class="equip-entry">
+            <div>🎣</div>
+            <div><b>${item.name}</b><div class="mini">${item.desc || ""}${item.owned?"":" · Not owned"}</div></div>
+            <button class="equipbtn ${item.equipped?"on":"off"}" ${!item.owned?"disabled":""} onclick="equip('${cat}','${key}')">${item.equipped?"Equipped":"Equip"}</button>
+          </div>`).join("")}
+      </div>`).join("");
+
+    const leaders = state.leaderboard.length ? state.leaderboard.map((f,i)=>`<div class="mini">${i+1}. ${f.name} — ${f.weight}kg</div>`).join("") : `<p class="mini">No records yet.</p>`;
+    bagContent.innerHTML = `
+      <div class="card"><h3>Wallet & Rod</h3><div><b>${money(state.credits)}</b> · Rod Health <b>${Math.round(state.rodHealth)}%</b> · Rods <b>${state.rodsOwned}</b></div></div>
+      <div class="card"><h3>Caught Fish</h3>${fishHtml}</div>
+      ${equipHtml}
+      <div class="card"><h3>Leaderboard</h3>${leaders}</div>`;
+  }
+
+  function renderShop(){
+    const cats = [["rods","Rods"],["lines","Fishing Line"],["reels","Reels"],["lures","Lures"]];
+    const repairCost = Math.ceil((100-state.rodHealth)*.75);
+    shopContent.innerHTML = `
+      <div class="card"><h3>Credits</h3><b>${money(state.credits)}</b></div>
+      <div class="card"><h3>Maintenance</h3>
+        <div class="shop-entry"><div>🔧</div><div><b>Repair Rod</b><div class="mini">Current health ${Math.round(state.rodHealth)}%</div></div><button class="buybtn" onclick="repair()" ${state.rodHealth>=100||state.credits<repairCost?"disabled":""}>${money(repairCost)}</button></div>
+        <div class="shop-entry"><div>🎣</div><div><b>Spare Rod</b><div class="mini">Own ${state.rodsOwned}/3</div></div><button class="buybtn" onclick="buySpare()" ${state.rodsOwned>=3||state.credits<125*state.rodsOwned?"disabled":""}>${money(125*state.rodsOwned)}</button></div>
+      </div>
+      ${cats.map(([cat,title])=>`
+        <div class="card"><h3>${title}</h3>
+          ${Object.entries(equipment[cat]).map(([key,item])=>`
+            <div class="shop-entry">
+              <div>${cat==="lures"?"🪱":"🎣"}</div>
+              <div><b>${item.name}</b><div class="mini">${item.desc || ""}</div></div>
+              ${item.owned ? `<button class="buybtn" disabled>Owned</button>` : `<button class="buybtn" onclick="buy('${cat}','${key}')" ${state.credits<item.cost?"disabled":""}>${money(item.cost)}</button>`}
+            </div>`).join("")}
+        </div>`).join("")}`;
+  }
+
+  function updateUI(){
+    const xpNeed=state.level*80, xpPct=Math.round((state.xp/xpNeed)*100);
+    scoreEl.innerHTML = `Score: ${state.score}<br>Level: ${state.level} (${xpPct}%)<br>Credits: ${money(state.credits)}<br>Rod: ${Math.round(state.rodHealth)}%`;
+    weatherEl.textContent = `${state.weather} · ${state.season} · ${spots[state.selectedSpot].name}`;
+    spotSelect.value=state.selectedSpot;
+    castBtn.disabled = state.lineLength>0 || state.hooked || state.casting || state.rodHealth<=0;
+    castBtn.classList.toggle("hidden", state.hooked);
+    hookBtn.classList.toggle("hidden", !state.fishBite);
+    reelBtn.classList.toggle("hidden", !state.hooked);
+    reelProgress.style.width = `${clamp((state.reelEffort/state.reelTarget)*100,0,100)}%`;
+    tensionBar.style.height = `${clamp(state.tension,0,100)}%`;
+    healthWarn.classList.toggle("hidden", state.rodHealth>25 || state.rodHealth<=0);
+    depthEl.classList.toggle("hidden", state.lineLength<=0);
+    depthEl.textContent = `Depth: ${Math.round(state.lineLength/2)}m`;
+    $('gyro-toggle').textContent = state.gyro ? "Gyro On" : "Gyro Off";
+  }
+
+  function log(msg){
+    clearTimeout(statusTimer);
+    const div=document.createElement("div"); div.textContent=`${new Date().toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})} ${msg}`;
+    if(/Caught|Level|Bought|Sold|Equipped|Repaired/.test(msg)) div.style.color="#7dff9d";
+    if(/broke|stole|Not enough|escaped/.test(msg)) div.style.color="#ff8b94";
+    if(/Bite|Hooked/.test(msg)) div.style.color="#ffef77";
+    logEl.appendChild(div); logEl.scrollTop=logEl.scrollHeight;
+    statusEl.textContent=msg; statusEl.classList.remove("hidden");
+    statusTimer=setTimeout(()=>statusEl.classList.add("hidden"),2600);
+  }
+
+  function flash(kind){ game.animate([{boxShadow:"inset 0 0 0 rgba(0,0,0,0)"},{boxShadow:`inset 0 0 120px ${kind==="green"?"rgba(0,255,80,.45)":"rgba(255,0,0,.4)"}`},{boxShadow:"inset 0 0 0 rgba(0,0,0,0)"}],{duration:420}); }
+
+  function updateWorld(dt){
+    state.time = (state.time + dt/210)%1;
+    wave += dt*1.7;
+    if(Math.random()<dt/45){
+      const keys=Object.keys(weatherData); state.weather=keys[Math.floor(Math.random()*keys.length)]; log(`Weather changed: ${state.weather}.`);
+    }
+    if(Math.random()<dt/160){
+      const keys=Object.keys(seasons); state.season=keys[(keys.indexOf(state.season)+1)%keys.length]; log(`Season changed: ${state.season}.`);
+    }
+    const w=weatherData[state.weather], windAngle=(Math.sin(wave*.24)*35 + w.wind*9)%360;
+    compass.style.setProperty("--needle", windAngle+"deg");
+    compass.innerHTML = `${["N","NE","E","SE","S","SW","W","NW"][Math.round(((windAngle+360)%360)/45)%8]}<br>${Math.round(w.wind+Math.sin(wave)*4)}`;
+    document.body.style.background = `linear-gradient(${w.sky[0]},${w.sky[1]})`;
+
+    if(state.hooked && state.hookedFish){
+      const f=state.hookedFish, lineEq=equipped("lines");
+      state.tension += dt * f.fight * 5.2 / lineEq.strength;
+      state.tension -= dt * 3.4;
+      state.tension = clamp(state.tension,0,120);
+      state.lineLength = Math.max(20, state.lineLength - dt * (state.reelEffort/state.reelTarget) * 18);
+      if(state.tension>=115 || state.rodHealth<=0) breakRod();
+      updateUI();
+    }
+  }
+
+  function draw(){
+    const rect=canvas.getBoundingClientRect(), w=rect.width, h=rect.height;
+    ctx.clearRect(0,0,w,h);
+    const spot=spots[state.selectedSpot], wd=weatherData[state.weather];
+    const grad=ctx.createLinearGradient(0,0,0,h); grad.addColorStop(0,spot.tint); grad.addColorStop(1,"#032c55"); ctx.fillStyle=grad; ctx.fillRect(0,0,w,h);
+    ctx.fillStyle="rgba(255,255,255,.18)";
+    for(let y=h*.18;y<h;y+=34){
+      ctx.beginPath();
+      for(let x=0;x<=w;x+=8){
+        const yy=y+Math.sin(x*.025+wave+y*.014)*wd.waves*.35;
+        x===0?ctx.moveTo(x,yy):ctx.lineTo(x,yy);
+      }
+      ctx.lineTo(w,y+10); ctx.lineTo(0,y+10); ctx.fill();
+    }
+    for(let i=0;i<10;i++){
+      const x=(i*97 + wave*18)%(w+80)-40, y=h*.3 + (i%5)*h*.11 + Math.sin(wave+i)*8;
+      ctx.fillStyle=`rgba(255,255,255,${.05+(i%3)*.035})`;
+      ctx.beginPath(); ctx.ellipse(x,y,22+(i%4)*8,5+(i%3)*2,0,0,Math.PI*2); ctx.fill();
+    }
+    drawLine(w,h,rect);
+  }
+
+  function drawLine(w,h,rect){
+    if(state.lineLength<=0){ bobber.classList.add("hidden"); return; }
+    const startX=w*.5+95, startY=h+10;
+    const endX=w*.5 + Math.sin(wave*.7)*22;
+    const surface=h*.24 + Math.sin(wave+endX*.02)*8;
+    const endY=clamp(surface + state.lineLength*.78, surface+30, h-18);
+    ctx.strokeStyle=state.hooked?"rgba(255,255,255,.95)":"rgba(255,255,255,.75)";
+    ctx.lineWidth=state.hooked?3:2; ctx.beginPath(); ctx.moveTo(startX,startY);
+    ctx.quadraticCurveTo(w*.52, h*.4, endX,endY); ctx.stroke();
+
+    if(state.hooked && state.hookedFish){
+      const f=state.hookedFish, size=24+f.fight*8;
+      ctx.save(); ctx.translate(endX,endY+14); ctx.rotate(Math.sin(wave*7)*.25);
+      ctx.fillStyle=f.color; ctx.beginPath(); ctx.ellipse(0,0,size,size*.42,0,0,Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(-size*.9,0); ctx.lineTo(-size*1.25,-size*.35); ctx.lineTo(-size*1.25,size*.35); ctx.closePath(); ctx.fill();
+      ctx.fillStyle="#fff"; ctx.beginPath(); ctx.arc(size*.45,-size*.1,3,0,Math.PI*2); ctx.fill();
+      ctx.restore(); bobber.classList.add("hidden");
+    } else {
+      bobber.style.left = `${rect.left+endX-10}px`; bobber.style.top = `${rect.top+endY-10}px`;
+      bobber.classList.remove("hidden"); bobber.classList.toggle("biting", state.fishBite);
+    }
+  }
+
+  function loop(t){
+    const dt=Math.min(.05,(t-last)/1000); last=t;
+    updateWorld(dt); draw(); requestAnimationFrame(loop);
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>
